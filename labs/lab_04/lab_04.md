@@ -399,7 +399,7 @@ $Y = \ln{y}$, $b = \ln{\beta}$.
 \end{equation}
 
 Функция $L(a, b, c)$ будет принимать минимальное значение, если частные  производные
-$L_a^\prime(a, b, c)$, $L_b^\prime(a, b, c)$, $L_b^\prime(a, b, c)$ обращаются в нуль:
+$L_a^\prime(a, b, c)$, $L_b^\prime(a, b, c)$, $L_c^\prime(a, b, c)$ обращаются в нуль:
 
 \begin{equation}
     \begin{cases}
@@ -662,6 +662,82 @@ $y = ax^2 + bx + c$.
 |$y$ | 27 | 75 | 152 | 241 | 362 | 498 |
 <!-- #endregion -->
 
+### Решение варианта 5
+
+Для линейной и квадратичной моделей применим МНК к исходным значениям. Для
+степенной модели используем линейную зависимость между $\ln x$ и $\ln y$,
+для показательной — между $x$ и $\ln y$. Коэффициенты показываем с точностью
+до четырёх знаков и округляем в записи итоговых формул до двух знаков.
+
+```python
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+x = np.array([1, 3, 5, 7, 9, 11], dtype=float)
+y = np.array([2.0, 10.1, 22.6, 37.1, 54.5, 73.2])
+ones = np.ones_like(x)
+
+linear = np.linalg.lstsq(np.column_stack([x, ones]), y, rcond=None)[0]
+power_log = np.linalg.lstsq(np.column_stack([np.log(x), ones]), np.log(y), rcond=None)[0]
+exp_log = np.linalg.lstsq(np.column_stack([x, ones]), np.log(y), rcond=None)[0]
+quadratic = np.linalg.lstsq(np.column_stack([x**2, x, ones]), y, rcond=None)[0]
+
+a_lin, b_lin = linear
+a_pow, log_beta_pow = power_log
+a_exp, log_beta_exp = exp_log
+a_quad, b_quad, c_quad = quadratic
+beta_pow, beta_exp = np.exp([log_beta_pow, log_beta_exp])
+
+coefficients = pd.DataFrame({
+    'Линейная': {'a': a_lin, 'b': b_lin},
+    'Степенная': {'a': a_pow, 'β': beta_pow},
+    'Показательная': {'a': a_exp, 'β': beta_exp},
+    'Квадратичная': {'a': a_quad, 'b': b_quad, 'c': c_quad},
+}).T
+display(coefficients.style.format(precision=4, na_rep='—'))
+print(f'Линейная: y = {a_lin:.2f}x {b_lin:+.2f}')
+print(f'Степенная: y = {beta_pow:.2f} · x^{a_pow:.2f}')
+print(f'Показательная: y = {beta_exp:.2f} · exp({a_exp:.2f}x)')
+print(f'Квадратичная: y = {a_quad:.2f}x² {b_quad:+.2f}x {c_quad:+.2f}')
+```
+
+```python
+def predictions(values):
+    return {
+        'Линейная': np.polyval(linear, values),
+        'Степенная': beta_pow * values**a_pow,
+        'Показательная': beta_exp * np.exp(a_exp * values),
+        'Квадратичная': np.polyval(quadratic, values),
+    }
+
+
+grid = np.linspace(x.min(), x.max(), 200)
+fig, ax = plt.subplots(figsize=(9, 5), layout='constrained')
+ax.scatter(x, y, color='black', label='Экспериментальные точки', zorder=3)
+for name, values in predictions(grid).items():
+    ax.plot(grid, values, label=name)
+ax.set(xlabel='x', ylabel='y', title='Аппроксимации для варианта 5')
+ax.grid(alpha=0.3)
+ax.legend()
+plt.show()
+```
+
+Сравним все функции в исходном масштабе $y$. Для графика и суммы квадратов
+ошибок используем коэффициенты до округления, чтобы не менять найденные модели.
+
+```python
+fitted = pd.DataFrame(predictions(x), index=pd.Index(x, name='x'))
+display(fitted.assign(Эксперимент=y).round(4))
+sse = fitted.sub(y, axis=0).pow(2).sum().sort_values()
+display(sse.rename('Сумма квадратов ошибок').round(4))
+print(f'Минимальная ошибка на шести исходных точках: {sse.iloc[0]:.4f} ({sse.index[0].lower()} модель).')
+```
+
+На шести наблюдениях варианта 5 наименьшую сумму квадратов ошибок даёт степенная функция (0,2418). Для степенной и
+показательной функций коэффициенты получены минимизацией ошибки в логарифмах,
+а сравнение выполнено по ошибке в исходных единицах.
+
 ### Образец решения типового варианта
 
 |$x$ | 1   | 2   | 3   | 4   | 5   | 6   |
@@ -716,7 +792,7 @@ $\sum\limits_{i=1}^{6} {(x_i \cdot y_i)} =
     \begin{vmatrix}
         117 & 21 \\
         25,5 & 6
-    \end{vmatrix} = 17 \cdot 6 - 21 \cdot 25,5 = 166,5, 
+    \end{vmatrix} = 117 \cdot 6 - 21 \cdot 25,5 = 166,5,
     \quad
     \Delta_b =
     \begin{vmatrix}
@@ -876,17 +952,17 @@ $ = 0,0000 + 0,8109 + 3,2958 + 6,0163 + 9,7296 + 12,8404 = 32,6930$.
 \begin{equation}
     a = \cfrac{\Delta_a}{\Delta} = \cfrac{47,1816}{105} = 0,45, 
     \quad
-    b = \cfrac{\Delta_b}{\Delta} = \cfrac{-0,39}{105} = -0,39.
+    b = \cfrac{\Delta_b}{\Delta} = \cfrac{-40,9871}{105} = -0,39.
 \end{equation}
 
 Учитывая, что $b = \ln{\beta}$, находим $\beta = e^b = e^{-0,39} = 0,68$, 
-и получаем искомую степенную функцию 
+и получаем искомую показательную функцию
 \begin{equation}
-    y = 0,68 \cdot x^{0,45}.
+    y = 0,68 \cdot e^{0,45 x}.
 \end{equation}
 <!-- #endregion -->
 
-1.4 Найдем зависимость $y$ от $x$ в виде показательной функции $y = ax^2 + bx + c$.
+1.4 Найдем зависимость $y$ от $x$ в виде квадратичной функции $y = ax^2 + bx + c$.
 
 Имеем,
 
@@ -904,7 +980,7 @@ $\sum\limits_{i=1}^{6} {(x_i \cdot y_i)} =
 1\cdot 1,0 + 2\cdot 1,5 + 3\cdot 3,0 + 4\cdot 4,5 + 5\cdot 7,0 + 6\cdot 8,5 = 
 1,0 + 3,0 + 9,0 + 18,0 + 35,0 + 51,0 = 117,0$.
 
-$\sum\limits_{i=1}^{6} {(x_i \cdot y_i)} = 
+$\sum\limits_{i=1}^{6} {(x_i^2 \cdot y_i)} =
 1\cdot 1,0 + 4\cdot 1,5 + 9\cdot 3,0 + 16\cdot 4,5 + 25\cdot 7,0 + 36\cdot 8,5 = 
 1,0 + 6,0 + 27,0 + 72,0 + 175,0 + 306,0 = 587,0$.
 
@@ -922,7 +998,7 @@ $\sum\limits_{i=1}^{6} {(x_i \cdot y_i)} =
 
 $\Delta = 3920$, 
 $\Delta_a = 630$, 
-$\Delta_b = 1906$, 
+$\Delta_b = 1806$,
 $\Delta_c = 784$.
 
 Получим,

@@ -116,7 +116,7 @@ data.info()
 Теперь сделаем простую предварительную обработку данных, а именно:
 
 - Удалим &laquo;тяжелые&raquo; признаки `['EDUCATION', 'FACT_ADDRESS_PROVINCE', 'FAMILY_INCOME', 'GEN_INDUSTRY', 'GEN_TITLE', 'JOB_DIR', 'MARITAL_STATUS', 'ORG_TP_FCAPITAL', 'REGION_NM', 'REG_ADDRESS_PROVINCE', 'ORG_TP_STATE', 'POSTAL_ADDRESS_PROVINCE', 'TP_PROVINCE']`
-- Заменим запятые на точки в представлении чисел в признаках `['LOAN_AVG_DLQ_AMT', 'LOAN_AVG_DLQ_AMT']`
+- Заменим запятые на точки в представлении чисел в признаках `LOAN_AVG_DLQ_AMT`, `LOAN_MAX_DLQ_AMT`, `CREDIT`, `FST_PAYMENT` и `PERSONAL_INCOME`
 
 ```python
 def preproc(df_input):
@@ -134,6 +134,8 @@ def preproc(df_input):
     digit_cols = ['LOAN_AVG_DLQ_AMT', 'LOAN_MAX_DLQ_AMT', 'CREDIT', 'FST_PAYMENT', 'PERSONAL_INCOME']
     df_temp[digit_cols] = df_temp[digit_cols].replace(regex={',': '.'}).astype('float64')
 
+    # Пустое значение здесь означает, что утилизированных карт нет.
+    df_temp['PREVIOUS_CARD_NUM_UTILIZED'] = df_temp['PREVIOUS_CARD_NUM_UTILIZED'].fillna(0)
     return df_temp
 ```
 
@@ -166,7 +168,9 @@ y[:10]
 from sklearn.model_selection import train_test_split
 
 # Split data into train and test samples
-X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.3, random_state=42, stratify=y
+)
 ```
 
 ## Предобработка #2
@@ -178,7 +182,7 @@ X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_
 from sklearn.impute import SimpleImputer
 
 # Create object of the class and set up its parameters
-imp = SimpleImputer(...) # Здесь должен быть ваш код
+imp = SimpleImputer(strategy="mean")
 
 # Calculate mean values for each feature
 imp.fit(X_train)
@@ -198,14 +202,11 @@ $$
 from sklearn.preprocessing import StandardScaler
 
 # Create object of the class and set up its parameters
-ss = ... # Здесь должен быть ваш код
+ss = StandardScaler()
 
 # Estimate mean and sigma values
-ss.fit(X_train)
-
-# Scale train and test samples
-X_train = ... # Здесь должен быть ваш код
-X_test = ... # Здесь должен быть ваш код
+X_train = ss.fit_transform(X_train)
+X_test = ss.transform(X_test)
 ```
 
 <!-- #region -->
@@ -240,7 +241,7 @@ from sklearn.tree import DecisionTreeClassifier
 
 # Create object of the classifier's class
 dt = DecisionTreeClassifier(criterion='gini', splitter='best', max_depth=None, 
-                            min_samples_split=2, min_samples_leaf=10, class_weight=None)
+                            min_samples_split=2, min_samples_leaf=10, random_state=42)
 
 # Fit the classifier
 dt.fit(X_train, y_train)
@@ -251,7 +252,7 @@ dt.fit(X_train, y_train)
 from sklearn.linear_model import LogisticRegression
 
 # Create object of the classifier's class
-logreg = LogisticRegression(penalty='l2', C=1.0, max_iter=1000, class_weight=None)
+logreg = LogisticRegression(C=1.0, max_iter=1000)
 
 # Fit the classifier
 logreg.fit(X_train, y_train)
@@ -284,13 +285,13 @@ print("LogReg : ", y_test_logreg[:10])
 
 ```python
 # kNN
-y_test_proba_knn = ... # Здесь должен быть ваш код
+y_test_proba_knn = knn.predict_proba(X_test)[:, 1]
 
 # Decision Tree
-y_test_proba_dt = ... # Здесь должен быть ваш код
+y_test_proba_dt = dt.predict_proba(X_test)[:, 1]
 
 # Logistic Regression
-y_test_proba_logreg = ... # Здесь должен быть ваш код
+y_test_proba_logreg = logreg.predict_proba(X_test)[:, 1]
 ```
 
 ```python
@@ -307,10 +308,10 @@ print("LogReg : ", y_test_proba_logreg[:10])
 
 <center><img src='img/binary_conf.png'></center>
 
-* TP (true positive) - currectly predicted positives
-* FP (false positive) - incorrectly predicted negatives (1st order error)
-* FN (false negative) - incorrectly predicted positives (2nd order error)
-* TN (true negative) - currectly predicted negatives
+* TP — правильно предсказанный положительный отклик.
+* FP — прогноз положительного отклика при его отсутствии.
+* FN — пропущенный положительный отклик.
+* TN — правильно предсказанное отсутствие отклика.
 * Pos (Neg) - total number of positives (negatives)
 
 Quality metrics:
@@ -333,7 +334,7 @@ def quality_metrics_report(y_true, y_pred):
     
     accuracy = accuracy_score(y_true, y_pred)
     error_rate = 1 - accuracy
-    precision = precision_score(y_true, y_pred)
+    precision = precision_score(y_true, y_pred, zero_division=0)
     recall = recall_score(y_true, y_pred)
     f1 = f1_score(y_true, y_pred)
     
@@ -341,7 +342,7 @@ def quality_metrics_report(y_true, y_pred):
 ```
 
 ```python
-metrics_report = pd.DataFrame(columns=['TP', 'FP', 'FN', 'TN', 'Accuracy', 'Error rate', 'Precision', 'Recall', 'F1'])
+metrics_report = pd.DataFrame(columns=['TP', 'FP', 'FN', 'TN', 'Accuracy', 'Error rate', 'Precision', 'Recall', 'F1'], dtype=float)
 
 metrics_report.loc['kNN', :] = quality_metrics_report(y_test, y_test_knn)
 metrics_report.loc['DT', :] = quality_metrics_report(y_test, y_test_dt)
@@ -380,8 +381,8 @@ auc_knn = auc(fpr_knn, tpr_knn)
 fpr_dt, tpr_dt, _ = roc_curve(y_test, y_test_proba_dt)
 auc_dt = auc(fpr_dt, tpr_dt)
 
-fpr_logreg, tpr_logreg, _ = ... # Здесь должен быть ваш код
-auc_logreg = ... # Здесь должен быть ваш код
+fpr_logreg, tpr_logreg, _ = roc_curve(y_test, y_test_proba_logreg)
+auc_logreg = auc(fpr_logreg, tpr_logreg)
 ```
 
 ```python
@@ -390,6 +391,7 @@ plt.plot(fpr_knn, tpr_knn, linewidth=3, label='kNN')
 plt.plot(fpr_dt, tpr_dt, linewidth=3, label='DT')
 plt.plot(fpr_logreg, tpr_logreg, linewidth=3, label='LogReg')
 
+plt.plot([0, 1], [0, 1], '--', color='gray', label='Случайное ранжирование')
 plt.xlabel('FPR', size=18)
 plt.ylabel('TPR', size=18)
 
@@ -425,6 +427,7 @@ plt.plot(recall_knn, precision_knn, linewidth=3, label='kNN')
 plt.plot(recall_dt, precision_dt, linewidth=3, label='DT')
 plt.plot(recall_logreg, precision_logreg, linewidth=3, label='LogReg')
 
+plt.axhline(y_test.mean(), linestyle='--', color='gray', label='Доля положительных ответов')
 plt.xlabel('Recall', size=18)
 plt.ylabel('Precision', size=18)
 
@@ -440,3 +443,24 @@ print('LogReg AP :', ap_logreg)
 **Вопросы**:
 * Какой классификатор лучше?
 * Как можно улучшить качество моделей?
+
+При редком положительном отклике полезно сравнивать модели по Average
+Precision. Эта метрика оценивает ранжирование положительного класса по всем
+порогам. F1 относится к конкретному порогу, а accuracy следует сравнивать
+с долей объектов отрицательного класса.
+
+```python
+metrics_report['ROC AUC'] = [auc_knn, auc_dt, auc_logreg]
+metrics_report['Average Precision'] = [ap_knn, ap_dt, ap_logreg]
+display(metrics_report.round(4))
+print(f'Доля положительных откликов: {y_test.mean():.2%}')
+for metric in ['F1', 'ROC AUC', 'Average Precision']:
+    scores = metrics_report[metric]
+    print(f'Лидер по {metric}: {scores.idxmax()} ({scores.max():.4f})')
+```
+
+Для улучшения моделей можно проверить кодирование категориальных полей,
+а также подобрать гиперпараметры и порог решения с учётом цены пропущенного
+отклика и ложного срабатывания. Подбор нужно проводить на обучающих данных,
+например стратифицированной кросс-валидацией с предобработкой внутри каждого
+разбиения. Тестовую выборку используем для оценки выбранной модели.

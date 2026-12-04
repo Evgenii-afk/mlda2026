@@ -103,15 +103,26 @@ $$d(p, q) = \left(\sum_{i=1}^{n}|p_i - q_i|^r\right)^{1/r}$$
   - Проблема проклятия размерности.
 <!-- #endregion -->
 
-```python id="manual-launch"
-import numpy as np
-import pandas as pd
+```python
 import matplotlib.pyplot as plt
-
-from mlxtend.plotting import plot_decision_regions
-from sklearn.model_selection import train_test_split
+import numpy as np
+from matplotlib.colors import ListedColormap
 from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score
+from sklearn.model_selection import GridSearchCV, StratifiedKFold, train_test_split
 from sklearn.neighbors import KNeighborsClassifier
+from sklearn.preprocessing import StandardScaler
+
+
+def plot_decision_regions(features, target, model, ax):
+    first = np.linspace(features[:, 0].min() - 0.5, features[:, 0].max() + 0.5, 160)
+    second = np.linspace(features[:, 1].min() - 0.5, features[:, 1].max() + 0.5, 160)
+    xx, yy = np.meshgrid(first, second)
+    labels = model.predict(np.column_stack([xx.ravel(), yy.ravel()])).reshape(xx.shape)
+    ax.contourf(xx, yy, labels, levels=[-0.5, 0.5, 1.5], cmap='coolwarm', alpha=0.25)
+    colors = ListedColormap(['tab:blue', 'tab:red'])
+    ax.scatter(*features.T, c=target, cmap=colors, vmin=0, vmax=1, s=24, edgecolors='black', linewidths=0.3)
+    ax.set(xlabel='Первый признак', ylabel='Второй признак')
 ```
 
 <!-- #region id="union-darwin" -->
@@ -119,12 +130,12 @@ from sklearn.neighbors import KNeighborsClassifier
 <!-- #endregion -->
 
 <!-- #region id="abroad-hamburg" -->
-Рассмотрим свойства логистической регрессии и метода опорных векторов на примере классического набора данных ["Ирисы Фишера"](https://ru.wikipedia.org/wiki/Ирисы_Фишера). Этот набор состоит из 150 наблюдений, каждое из которых представляет собой четыре измерения: длина наружной доли околоцветника (`sepal length`), ширина наружной доли околоцветника (`sepal width`), длина внутренней доли околоцветника (`petal length`), ширина внутренней доли околоцветника (`petal width`). Каждое наблюдение относится к одному из трёх классов ириса: `setosa`, `versicolor` или `virginica`. Задача состоит в том, чтобы по измерениям предсказать класс цветка.
+Рассмотрим свойства логистической регрессии и метода ближайших соседей на примере классического набора данных ["Ирисы Фишера"](https://ru.wikipedia.org/wiki/Ирисы_Фишера). Этот набор состоит из 150 наблюдений, каждое из которых представляет собой четыре измерения: длина наружной доли околоцветника (`sepal length`), ширина наружной доли околоцветника (`sepal width`), длина внутренней доли околоцветника (`petal length`), ширина внутренней доли околоцветника (`petal width`). Каждое наблюдение относится к одному из трёх классов ириса: `setosa`, `versicolor` или `virginica`. Задача состоит в том, чтобы по измерениям предсказать класс цветка.
 
 <img src="./img/iris.png" alt="drawing" width="800"/>
 <!-- #endregion -->
 
-```python id="several-bradford"
+```python
 from sklearn.datasets import load_iris
 iris = load_iris(as_frame=True)
 
@@ -132,11 +143,11 @@ data = iris['data']
 y = iris['target'].values
 ```
 
-```python colab={"base_uri": "https://localhost:8080/", "height": 204} executionInfo={"elapsed": 429, "status": "ok", "timestamp": 1694978156125, "user": {"displayName": "Sergey Korpachev", "userId": "09181340988160569540"}, "user_tz": -180} id="77068ebd-7569-4672-b6e6-fdfc55460fc5" outputId="b4727ad6-f798-4d20-f682-c0f742d39174" editable=true slideshow={"slide_type": ""}
+```python
 data.head()
 ```
 
-```python colab={"base_uri": "https://localhost:8080/"} executionInfo={"elapsed": 561, "status": "ok", "timestamp": 1694978158940, "user": {"displayName": "Sergey Korpachev", "userId": "09181340988160569540"}, "user_tz": -180} id="0dc8d8b2-e5fa-4bc4-9614-675d61e4f606" outputId="d10e35a8-506a-4b2c-e040-c3b060d1f9bb"
+```python
 y[:5]
 ```
 
@@ -146,9 +157,10 @@ y[:5]
 Перейдём к задаче бинарной классификации: будем предсказывать принадлежность цветка к виду `versicolor` против принадлежности ко всем прочим видам. Перекодируйте зависимую переменную так, чтобы цветки вида `versicolor` (y=1) имели метку 1, а прочих видов – метку 0.
 <!-- #endregion -->
 
-```python id="balanced-uzbekistan"
-# Здесь должен быть ваш код
-...
+```python
+# 1 — versicolor, 0 — setosa или virginica
+y = (y == 1).astype(int)
+print('Распределение классов:', np.bincount(y))
 ```
 
 <!-- #region id="imported-symphony" -->
@@ -157,14 +169,15 @@ y[:5]
 Будем работать с двумя признаками: `sepal length (cm)` и `sepal width (cm)`. Построим диаграмму рассеяния по тренировочной выборке и убедитесь, что данные линейно не разделимы.
 <!-- #endregion -->
 
-```python id="imperial-dealer"
-# Здесь должен быть ваш код
-X = ...
+```python
+X = data[['sepal length (cm)', 'sepal width (cm)']].values
+print('Форма X:', X.shape)
 ```
 
-```python id="8be2eb00-a2f4-43e7-8ec0-4e823cac218f"
-# делим данные на обучающую и тестовую выборки
-X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=123)
+```python
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.3, random_state=123, stratify=y
+)
 ```
 
 <!-- #region id="a705849e-fc58-416b-9e70-3b7bf9644036" -->
@@ -179,19 +192,18 @@ $$
 $\sigma$ - стандартное отклонение значений признака
 <!-- #endregion -->
 
-```python id="78f784c6-5811-4d69-828c-f46aa70fcc60"
-from sklearn.preprocessing import StandardScaler
-
+```python
 ss = StandardScaler()
-ss.fit(X_train, y_train) # считаем \mu и \sigma
-
-# делаем преобразование данных
-X_train_ss = ss.transform(X_train)
+X_train_ss = ss.fit_transform(X_train)
 X_test_ss = ss.transform(X_test)
 ```
 
-```python colab={"base_uri": "https://localhost:8080/", "height": 430} executionInfo={"elapsed": 530, "status": "ok", "timestamp": 1694978312662, "user": {"displayName": "Sergey Korpachev", "userId": "09181340988160569540"}, "user_tz": -180} id="443a2c2b" outputId="1771433e-79d8-4539-ae7a-80df1afe7a25"
-plt.scatter(X_train_ss[:, 0], X_train_ss[:, 1], c=y_train)
+```python
+fig, ax = plt.subplots(figsize=(8, 5), layout='constrained')
+for label, name in [(0, 'Другие виды'), (1, 'Versicolor')]:
+    ax.scatter(*X_train_ss[y_train == label].T, label=name)
+ax.set(xlabel='Стандартизованная длина чашелистика', ylabel='Стандартизованная ширина чашелистика')
+ax.legend()
 plt.show()
 ```
 
@@ -201,47 +213,38 @@ plt.show()
 Сравним качество для KNN и логрега.
 <!-- #endregion -->
 
-```python id="imperial-saskatchewan"
+```python
 knn = KNeighborsClassifier(n_neighbors=5)
-logreg = LogisticRegression()
+logreg = LogisticRegression(max_iter=1000)
 ```
 
 <!-- #region id="cb6f9b02-3f7f-4118-bf07-19b64a12af90" -->
 #### Обучение
 <!-- #endregion -->
 
-```python colab={"base_uri": "https://localhost:8080/", "height": 74} executionInfo={"elapsed": 393, "status": "ok", "timestamp": 1694978380567, "user": {"displayName": "Sergey Korpachev", "userId": "09181340988160569540"}, "user_tz": -180} id="b2132597" outputId="f5a6dba3-1993-47a8-d943-31839ca39aad"
-# Обучите классификаторы
-
-# Здесь должен быть ваш код
-#knn
-#logreg
+```python
+knn.fit(X_train_ss, y_train)
+logreg.fit(X_train_ss, y_train)
 ```
 
-```python colab={"base_uri": "https://localhost:8080/", "height": 74} executionInfo={"elapsed": 393, "status": "ok", "timestamp": 1694978380567, "user": {"displayName": "Sergey Korpachev", "userId": "09181340988160569540"}, "user_tz": -180} id="b2132597" outputId="f5a6dba3-1993-47a8-d943-31839ca39aad"
-# Решение
-# Обучите классификаторы
-
-knn.fit(X_train_ss, y_train)
-logreg.fit(X_train_ss, y_train);
+```python
+assert knn.n_features_in_ == logreg.n_features_in_ == X_train_ss.shape[1]
 ```
 
 <!-- #region id="d3e6625e-dbce-4798-9369-66e56165f8cf" -->
 #### Прогноз метки класса
 <!-- #endregion -->
 
-```python id="62965ba0"
-# Получите прогнозы для тестовой выборки
-
-y_test_pred_knn = ...  # Здесь должен быть ваш код
-y_test_pred_logreg = ...  # Здесь должен быть ваш код
+```python
+y_test_pred_knn = knn.predict(X_test_ss)
+y_test_pred_logreg = logreg.predict(X_test_ss)
 ```
 
-```python colab={"base_uri": "https://localhost:8080/"} executionInfo={"elapsed": 6, "status": "ok", "timestamp": 1694978399424, "user": {"displayName": "Sergey Korpachev", "userId": "09181340988160569540"}, "user_tz": -180} id="b3177ed4-f6a8-4652-bb64-e10825f1842f" outputId="aa04ed47-d14e-4eb4-d608-b5aae0990207"
+```python
 y_test_pred_knn[:5]
 ```
 
-```python colab={"base_uri": "https://localhost:8080/"} executionInfo={"elapsed": 6, "status": "ok", "timestamp": 1694978399424, "user": {"displayName": "Sergey Korpachev", "userId": "09181340988160569540"}, "user_tz": -180} id="b3177ed4-f6a8-4652-bb64-e10825f1842f" outputId="aa04ed47-d14e-4eb4-d608-b5aae0990207"
+```python
 y_test_pred_logreg[:5]
 ```
 
@@ -249,17 +252,17 @@ y_test_pred_logreg[:5]
 #### Прогноз вероятности класса
 <!-- #endregion -->
 
-```python id="10378dd9-b25d-4feb-9751-d15af7327212"
-# получите прогнозы для тестовой выборки
-y_test_proba_knn = ...  # Здесь должен быть ваш код
-y_test_proba_logreg = ...  # Здесь должен быть ваш код
+```python
+# Выбираем вероятность класса 1 (versicolor)
+y_test_proba_knn = knn.predict_proba(X_test_ss)[:, 1]
+y_test_proba_logreg = logreg.predict_proba(X_test_ss)[:, 1]
 ```
 
-```python colab={"base_uri": "https://localhost:8080/"} executionInfo={"elapsed": 12, "status": "ok", "timestamp": 1694978420123, "user": {"displayName": "Sergey Korpachev", "userId": "09181340988160569540"}, "user_tz": -180} id="a15978f3-0774-4920-9239-c0c9892fcb0a" outputId="3377eceb-e916-4c1d-cb7a-ee5d637cc1d1"
+```python
 y_test_proba_knn[:5]
 ```
 
-```python colab={"base_uri": "https://localhost:8080/"} executionInfo={"elapsed": 12, "status": "ok", "timestamp": 1694978420123, "user": {"displayName": "Sergey Korpachev", "userId": "09181340988160569540"}, "user_tz": -180} id="a15978f3-0774-4920-9239-c0c9892fcb0a" outputId="3377eceb-e916-4c1d-cb7a-ee5d637cc1d1"
+```python
 y_test_proba_logreg[:5]
 ```
 
@@ -267,26 +270,29 @@ y_test_proba_logreg[:5]
 #### Метрика качества
 <!-- #endregion -->
 
-```python colab={"base_uri": "https://localhost:8080/"} executionInfo={"elapsed": 5, "status": "ok", "timestamp": 1694978421393, "user": {"displayName": "Sergey Korpachev", "userId": "09181340988160569540"}, "user_tz": -180} id="exact-bailey" outputId="cd2f8c20-6138-4944-acab-ea53d39b6d94"
-from sklearn.metrics import accuracy_score
-print(f'KNN: {accuracy_score(y_test, y_test_pred_knn)}')
-print(f'LogReg: {accuracy_score(y_test, y_test_pred_logreg)}')
+```python
+knn_accuracy = accuracy_score(y_test, y_test_pred_knn)
+logreg_accuracy = accuracy_score(y_test, y_test_pred_logreg)
+print(f'KNN accuracy: {knn_accuracy:.4f}')
+print(f'LogReg accuracy: {logreg_accuracy:.4f}')
 ```
 
 <!-- #region id="945470c3-3cee-440b-b2df-b152e0626621" -->
-#### Строим разделяющую поверность
+#### Строим разделяющую поверхность
 <!-- #endregion -->
 
-```python colab={"base_uri": "https://localhost:8080/", "height": 716} executionInfo={"elapsed": 55205, "status": "ok", "timestamp": 1694978503375, "user": {"displayName": "Sergey Korpachev", "userId": "09181340988160569540"}, "user_tz": -180} id="04bdac20" outputId="c6a19f97-e090-489d-f9ac-44b6c8cc9da5"
-plt.figure(figsize=(12,8))
-plot_decision_regions(X_train_ss, y_train, clf=knn, legend=2)
-plt.title('Разделяющая поверхность для KNN')
+```python
+fig, ax = plt.subplots(figsize=(8, 5), layout='constrained')
+plot_decision_regions(X_train_ss, y_train, knn, ax)
+ax.set_title('Разделяющая поверхность kNN')
+plt.show()
 ```
 
-```python colab={"base_uri": "https://localhost:8080/", "height": 716} executionInfo={"elapsed": 569, "status": "ok", "timestamp": 1694978503937, "user": {"displayName": "Sergey Korpachev", "userId": "09181340988160569540"}, "user_tz": -180} id="e862265f" outputId="f571debf-4b07-467c-a147-320e674958ef"
-plt.figure(figsize=(12,8))
-plot_decision_regions(X_train_ss, y_train, clf=logreg, legend=2)
-plt.title('Разделяющая поверхность для логрега')
+```python
+fig, ax = plt.subplots(figsize=(8, 5), layout='constrained')
+plot_decision_regions(X_train_ss, y_train, logreg, ax)
+ax.set_title('Разделяющая поверхность логистической регрессии')
+plt.show()
 ```
 
 <!-- #region id="unsigned-petite" -->
@@ -294,30 +300,30 @@ plt.title('Разделяющая поверхность для логрега')
 <!-- #endregion -->
 
 <!-- #region id="unsigned-petite" -->
+На этих двух признаках точки классов перекрываются. kNN строит локальную
+границу, а логистическая регрессия — прямую.
+
 ### Задание 4.
 
 Обучите три различные логистические регрессии с разным параметром регуляризации $C$.
 <!-- #endregion -->
 
-```python id="happy-origin"
-# Здесь должен быть ваш код
-
-logreg_1 = ... # C=0.01
-logreg_2 = ... # C=0.05
-logreg_3 = ... # C=10
+```python
+logreg_1 = LogisticRegression(C=0.01, max_iter=1000)
+logreg_2 = LogisticRegression(C=0.05, max_iter=1000)
+logreg_3 = LogisticRegression(C=10, max_iter=1000)
 ```
 
-```python colab={"base_uri": "https://localhost:8080/", "height": 752} executionInfo={"elapsed": 1620, "status": "ok", "timestamp": 1694978793949, "user": {"displayName": "Sergey Korpachev", "userId": "09181340988160569540"}, "user_tz": -180} id="victorian-danger" outputId="f2fe97c4-395c-43e3-c31c-b67d787e5345"
-fig, axes = plt.subplots(ncols=3, figsize=(12, 8))
-pipes = [logreg_1, logreg_2, logreg_3]
-
-for ind, clf in enumerate(pipes):
-    clf.fit(X_train_ss, y_train)
-    y_test_pred = clf.predict(X_test_ss)
-    score = accuracy_score(y_test, y_test_pred)
-    print(f"Правильность при C={clf.get_params()['C']}: ", score)
-    fig = plot_decision_regions(X_train_ss, y_train, clf=clf, legend=2, ax=axes[ind])
-    fig.set_title(f"C={clf.get_params()['C']}", fontsize=16)
+```python
+fig, axes = plt.subplots(1, 3, figsize=(12, 4), layout='constrained')
+for ax, model in zip(axes, [logreg_1, logreg_2, logreg_3]):
+    model.fit(X_train_ss, y_train)
+    value = model.get_params()['C']
+    score = model.score(X_test_ss, y_test)
+    plot_decision_regions(X_train_ss, y_train, model, ax)
+    ax.set_title(f'C={value}, accuracy={score:.3f}')
+    print(f'C={value}: accuracy={score:.3f}')
+plt.show()
 ```
 
 <!-- #region id="handy-bolivia" -->
@@ -330,25 +336,22 @@ for ind, clf in enumerate(pipes):
 Обучите три KNN с разным числом соседей.
 <!-- #endregion -->
 
-```python id="patent-chess"
-# Здесь должен быть ваш код
-
-knn_1 = ... # n_neighbors=1
-knn_2 = ... # n_neighbors=5
-knn_3 = ... # n_neighbors=50
+```python
+knn_1 = KNeighborsClassifier(n_neighbors=1)
+knn_2 = KNeighborsClassifier(n_neighbors=5)
+knn_3 = KNeighborsClassifier(n_neighbors=50)
 ```
 
-```python colab={"base_uri": "https://localhost:8080/", "height": 752} executionInfo={"elapsed": 176659, "status": "ok", "timestamp": 1694979216181, "user": {"displayName": "Sergey Korpachev", "userId": "09181340988160569540"}, "user_tz": -180} id="local-revolution" outputId="ef16c43e-6beb-4446-e831-cd002e039883"
-fig, axes = plt.subplots(ncols=3, figsize=(12, 8))
-pipes = [knn_1, knn_2, knn_3]
-
-for ind, clf in enumerate(pipes):
-    clf.fit(X_train_ss, y_train)
-    y_test_pred = clf.predict(X_test_ss)
-    score = accuracy_score(y_test, y_test_pred)
-    print(f"Правильность при n_neighbors={clf.get_params()['n_neighbors']}: ", score)
-    fig = plot_decision_regions(X_train_ss, y_train, clf=clf, legend=2, ax=axes[ind])
-    fig.set_title(f"n_neighbors={clf.get_params()['n_neighbors']}", fontsize=16)
+```python
+fig, axes = plt.subplots(1, 3, figsize=(12, 4), layout='constrained')
+for ax, model in zip(axes, [knn_1, knn_2, knn_3]):
+    model.fit(X_train_ss, y_train)
+    value = model.get_params()['n_neighbors']
+    score = model.score(X_test_ss, y_test)
+    plot_decision_regions(X_train_ss, y_train, model, ax)
+    ax.set_title(f'n_neighbors={value}, accuracy={score:.3f}')
+    print(f'n_neighbors={value}: accuracy={score:.3f}')
+plt.show()
 ```
 
 <!-- #region id="b947e7eb-22fb-4287-87a7-e0a9093050a0" -->
@@ -360,51 +363,94 @@ for ind, clf in enumerate(pipes):
 Что будет, если один из входных признаков умножить на 10^6?
 <!-- #endregion -->
 
-```python id="b947e7eb-22fb-4287-87a7-e0a9093050a0"
-# Здесь должен быть ваш код
+```python
+# Сохраняем исходное разбиение, чтобы сравнить только влияние масштаба.
+X_train_stretched = X_train * [1_000_000, 1]
+X_test_stretched = X_test * [1_000_000, 1]
+raw_knn = KNeighborsClassifier(n_neighbors=5).fit(X_train_stretched, y_train)
+stretched_scaler = StandardScaler().fit(X_train_stretched)
+scaled_knn = KNeighborsClassifier(n_neighbors=5).fit(
+    stretched_scaler.transform(X_train_stretched), y_train
+)
+print(f'Без стандартизации: {raw_knn.score(X_test_stretched, y_test):.3f}')
+print(f'После стандартизации: {scaled_knn.score(stretched_scaler.transform(X_test_stretched), y_test):.3f}')
+np.testing.assert_allclose(stretched_scaler.transform(X_train_stretched), X_train_ss)
 ```
+
+При умножении одного признака на $10^6$ его вклад начинает доминировать
+в евклидовых расстояниях. Стандартизация, рассчитанная на обучающей выборке,
+восстанавливает исходный масштаб преобразованных признаков.
 
 2. Найдите оптимальное значение для параметра регуляризации $C$ логистической регрессии
 
-```python id="b947e7eb-22fb-4287-87a7-e0a9093050a0"
-# Здесь должен быть ваш код
+```python
+from sklearn.pipeline import make_pipeline
+
+cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=123)
+logreg_grid = GridSearchCV(
+    make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000)),
+    {'logisticregression__C': np.logspace(-3, 3, 25)},
+    scoring='accuracy', cv=cv
+)
+logreg_grid.fit(X_train, y_train)
+print('Лучшее C:', logreg_grid.best_params_['logisticregression__C'])
+print('Средняя CV accuracy:', round(logreg_grid.best_score_, 4))
+print('Test accuracy:', round(logreg_grid.score(X_test, y_test), 4))
 ```
 
 3. Найдите оптимальное количество соседей $K$ в методе ближайших соседей
 
-```python id="b947e7eb-22fb-4287-87a7-e0a9093050a0"
-# Здесь должен быть ваш код
+```python
+knn_grid = GridSearchCV(
+    make_pipeline(StandardScaler(), KNeighborsClassifier()),
+    {'kneighborsclassifier__n_neighbors': range(1, 51)},
+    scoring='accuracy', cv=cv
+)
+knn_grid.fit(X_train, y_train)
+print('Лучшее K:', knn_grid.best_params_['kneighborsclassifier__n_neighbors'])
+print('Средняя CV accuracy:', round(knn_grid.best_score_, 4))
+print('Test accuracy:', round(knn_grid.score(X_test, y_test), 4))
 ```
 
 <!-- #region id="110c7923-494d-4aac-b9de-5cf7a7800efa" -->
 ## Нелинейные поверхности
 <!-- #endregion -->
 
-```python id="87806867-501d-42e0-b8b1-f07b25346932"
+```python
 from sklearn.datasets import make_circles
 
-X, y = make_circles(n_samples=200, shuffle=True, noise = 0.1, factor=0.1)
+# Фиксируем random_state для воспроизводимости эксперимента
+X, y = make_circles(n_samples=200, shuffle=True, noise=0.1,
+                    factor=0.1, random_state=42)
 ```
 
-```python colab={"base_uri": "https://localhost:8080/", "height": 447} executionInfo={"elapsed": 600, "status": "ok", "timestamp": 1694979237125, "user": {"displayName": "Sergey Korpachev", "userId": "09181340988160569540"}, "user_tz": -180} id="d2932909-b194-482f-88f4-8853f70e8552" outputId="930b8ca6-1ca8-4c8c-bdd6-73aa1590d653"
-plt.scatter(X[:, 0], X[:, 1], c=y);
+```python
+plt.figure(figsize=(7, 6))
+plt.scatter(X[:, 0], X[:, 1], c=y, cmap='coolwarm', edgecolors='black')
+plt.title('Два концентрических класса')
+plt.show()
 ```
 
-```python id="48f677a4-fe0b-4d83-8c69-efed2b1eafcc"
-# делим данные на обучение и тест
-X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=123)
+```python
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.3, random_state=123, stratify=y
+)
 ```
 
-```python colab={"base_uri": "https://localhost:8080/", "height": 74} executionInfo={"elapsed": 7, "status": "ok", "timestamp": 1694979241543, "user": {"displayName": "Sergey Korpachev", "userId": "09181340988160569540"}, "user_tz": -180} id="11b83192-2327-4b88-8dce-6611e011bc20" outputId="a6643ef8-fd5e-447c-a34c-c5dcfc845b33"
-# обучаем модель
-logreg = LogisticRegression()
-logreg.fit(X_train, y_train);
+```python
+logreg = LogisticRegression(max_iter=1000)
+logreg.fit(X_train, y_train)
+circle_accuracy_linear = logreg.score(X_test, y_test)
+knn_original = KNeighborsClassifier(n_neighbors=5).fit(X_train, y_train)
+circle_accuracy_knn_original = knn_original.score(X_test, y_test)
+print(f'Accuracy логистической регрессии без нового признака: {circle_accuracy_linear:.3f}')
 ```
 
-```python colab={"base_uri": "https://localhost:8080/", "height": 716} executionInfo={"elapsed": 586, "status": "ok", "timestamp": 1694979243494, "user": {"displayName": "Sergey Korpachev", "userId": "09181340988160569540"}, "user_tz": -180} id="4191ef82-b0e8-4b4a-9ffd-eec3c683bd1b" outputId="6083b823-60aa-4d4d-cc87-7d4af2a09991"
-plt.figure(figsize=(12,8))
-plot_decision_regions(X_train, y_train, clf=logreg, legend=2)
-plt.title('Разделяющая поверхность для логрега');
+```python
+fig, ax = plt.subplots(figsize=(8, 5), layout='constrained')
+plot_decision_regions(X_train, y_train, logreg, ax)
+ax.set_title('Логистическая регрессия: линейная граница')
+plt.show()
 ```
 
 <!-- #region id="e67aaaf9-74d4-40d4-b6ac-ea2475b04c3e" -->
@@ -415,59 +461,51 @@ X_3 = X_1^{2} + X_2^{2}
 $$
 <!-- #endregion -->
 
-```python id="070d9127-d24f-4031-b370-489f0d3e73db"
-X1 = X[:,0]
-X2 = X[:,1]
-X3 = X1**2+X2**2
-
+```python
+X1 = X[:, 0]
+X2 = X[:, 1]
+X3 = X1**2 + X2**2
 X_new = np.c_[X1, X2, X3]
 ```
 
-```python id="b983936b-de4a-4b2e-8f80-b9b3c3f67782"
-# делим данные на обучение и тест
-X_train, X_test, y_train, y_test = train_test_split(X_new, y, test_size=0.3, random_state=123)
+```python
+X_train, X_test, y_train, y_test = train_test_split(
+    X_new, y, test_size=0.3, random_state=123, stratify=y
+)
 ```
 
 #### Логистическая регрессия
 
-```python colab={"base_uri": "https://localhost:8080/", "height": 74} executionInfo={"elapsed": 430, "status": "ok", "timestamp": 1694979318290, "user": {"displayName": "Sergey Korpachev", "userId": "09181340988160569540"}, "user_tz": -180} id="77b66f97-85d1-43b0-b5a6-a31e32f0fadd" outputId="27f13d1b-5c5f-4c28-c944-0b1f36f6e83c"
-# обучаем модель
-logreg = LogisticRegression()
-logreg.fit(X_train, y_train);
+```python
+logreg = LogisticRegression(max_iter=1000)
+logreg.fit(X_train, y_train)
+circle_accuracy_radial = logreg.score(X_test, y_test)
+print(f'Accuracy логистической регрессии с новым признаком: {circle_accuracy_radial:.3f}')
 ```
 
-```python colab={"base_uri": "https://localhost:8080/", "height": 699} executionInfo={"elapsed": 997, "status": "ok", "timestamp": 1694979320436, "user": {"displayName": "Sergey Korpachev", "userId": "09181340988160569540"}, "user_tz": -180} id="8be80110-fae1-4287-8b9f-6a5bd964e66f" outputId="aeea4435-dd07-43ed-92fa-de3cb34ed6f3"
-# Plot desicion border
-
-x0, x1 = np.meshgrid(np.arange(-1.5, 1.5, 0.01), np.arange(-1.5, 1.5, 0.01))
+```python
+x0, x1 = np.meshgrid(np.arange(-1.5, 1.5, 0.02), np.arange(-1.5, 1.5, 0.02))
 xx0, xx1 = x0.ravel(), x1.ravel()
 X_grid = np.c_[xx0, xx1, xx0**2 + xx1**2]
 
-y_pred = logreg.predict(X_grid)
-y_pred = y_pred.reshape(x0.shape)
-
-plt.figure(figsize=(12,8))
-plt.contourf(x0, x1, y_pred, levels=1, cmap=plt.cm.seismic, alpha=0.2)
-plt.colorbar()
-plt.scatter(X[y==0,0], X[y==0, 1], c='b')
-plt.scatter(X[y==1,0], X[y==1, 1], c='r');
+y_pred = logreg.predict(X_grid).reshape(x0.shape)
+plt.figure(figsize=(8, 6))
+plt.contourf(x0, x1, y_pred, levels=[-0.5, 0.5, 1.5], cmap=plt.cm.coolwarm, alpha=0.3)
+plt.scatter(X[y==0, 0], X[y==0, 1], c='b', s=18, label='0')
+plt.scatter(X[y==1, 0], X[y==1, 1], c='r', s=18, label='1')
+plt.legend()
+plt.title('Логистическая регрессия с признаком радиуса²')
+plt.show()
 ```
 
-```python colab={"base_uri": "https://localhost:8080/", "height": 693} executionInfo={"elapsed": 1145, "status": "ok", "timestamp": 1694979325559, "user": {"displayName": "Sergey Korpachev", "userId": "09181340988160569540"}, "user_tz": -180} id="b6e4c6ae-5684-4f3a-8c83-1d54115e078f" outputId="48eba74a-3157-44ea-dc8b-2b15630b8e07"
-# Plot desicion border
-
-x0, x1 = np.meshgrid(np.arange(-1.5, 1.5, 0.01), np.arange(-1.5, 1.5, 0.01))
-xx0, xx1 = x0.ravel(), x1.ravel()
-X_grid = np.c_[xx0, xx1, xx0**2 + xx1**2]
-
-y_pred = logreg.predict_proba(X_grid)[:, 1]
-y_pred = y_pred.reshape(x0.shape)
-
-plt.figure(figsize=(12,8))
-plt.contourf(x0, x1, y_pred, levels=20, cmap=plt.cm.seismic, alpha=0.5)
-plt.colorbar()
-plt.scatter(X[y==0,0], X[y==0, 1], c='0')
-plt.scatter(X[y==1,0], X[y==1, 1], c='0');
+```python
+proba = logreg.predict_proba(X_grid)[:, 1].reshape(x0.shape)
+plt.figure(figsize=(8, 6))
+plt.contourf(x0, x1, proba, levels=20, cmap=plt.cm.coolwarm, alpha=0.6)
+plt.colorbar(label='P(класс 1)')
+plt.scatter(X[:, 0], X[:, 1], c='black', s=12)
+plt.title('Вероятности логистической регрессии')
+plt.show()
 ```
 
 <!-- #region id="865ba706-6577-4caa-ba93-dc2af360e506" -->
@@ -479,6 +517,33 @@ plt.scatter(X[y==1,0], X[y==1, 1], c='0');
 ### Задание 6. Реализуйте аналогичные вычисления для метода ближайших соседей
 <!-- #endregion -->
 
-```python id="25256879-30be-447a-9e8b-10f5298529ec"
-# Здесь должен быть ваш код
+```python
+knn_circles = KNeighborsClassifier(n_neighbors=5)
+knn_circles.fit(X_train, y_train)
+print(f'Accuracy kNN без нового признака: {circle_accuracy_knn_original:.3f}')
+print(f'Accuracy kNN с новым признаком: {knn_circles.score(X_test, y_test):.3f}')
+
+# Используем ту же сетку и такое же преобразование радиуса
+knn_pred = knn_circles.predict(X_grid).reshape(x0.shape)
+knn_proba = knn_circles.predict_proba(X_grid)[:, 1].reshape(x0.shape)
+
+fig, axes = plt.subplots(1, 2, figsize=(14, 6))
+axes[0].contourf(x0, x1, knn_pred, levels=[-0.5, 0.5, 1.5],
+                 cmap=plt.cm.coolwarm, alpha=0.35)
+axes[0].scatter(X[:, 0], X[:, 1], c=y, cmap='coolwarm', s=18, edgecolors='black')
+axes[0].set_title('kNN: граница решений')
+
+cp = axes[1].contourf(x0, x1, knn_proba, levels=np.linspace(0, 1, 11),
+                      cmap=plt.cm.coolwarm, alpha=0.6)
+axes[1].scatter(X[:, 0], X[:, 1], c='black', s=12)
+axes[1].set_title('kNN: вероятность класса 1')
+fig.colorbar(cp, ax=axes[1])
+plt.tight_layout()
+plt.show()
 ```
+
+После добавления $x_1^2+x_2^2$ accuracy логистической регрессии на
+кольцах выросла с 0,483 до 1,000, поскольку модель получила признак
+расстояния до центра. kNN строит нелинейную границу уже в исходных
+координатах. Напечатанные значения accuracy сравнивают оба набора признаков
+на одних и тех же тестовых объектах.

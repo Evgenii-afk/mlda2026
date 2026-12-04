@@ -15,7 +15,7 @@ jupyter:
 # Метрики качества для регрессии
 
 
-**Цель работы:** ознакомление с методами оценки качества в задачах классификации.
+**Цель работы:** ознакомление с методами оценки качества в задачах регрессии.
 
 Продолжительность работы: - 4 часа.
 
@@ -73,7 +73,7 @@ X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.5, random_
 * Древо решений
 * Линейная регрессия
 
-Мы будем использовать scikit-learn реализацию этих регрессоров. Их описания: [kNN](https://scikit-learn.org/stable/modules/generated/sklearn.neighbors.KNeighborsRegressor.html), [Decision Tree](https://scikit-learn.org/stable/modules/generated/sklearn.tree.DecisionTreeRegressor.html), [Logistic Regression](https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.LinearRegression.html).
+Мы будем использовать scikit-learn реализацию этих регрессоров. Их описания: [kNN](https://scikit-learn.org/stable/modules/generated/sklearn.neighbors.KNeighborsRegressor.html), [Decision Tree](https://scikit-learn.org/stable/modules/generated/sklearn.tree.DecisionTreeRegressor.html), [Linear Regression](https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.LinearRegression.html).
 
 Давайте просто импортируем их и обучим.
 
@@ -94,7 +94,7 @@ from sklearn.tree import DecisionTreeRegressor
 
 # Create object of the regressor's class
 dt_reg = DecisionTreeRegressor(criterion='squared_error', splitter='best', max_depth=4, 
-                            min_samples_split=2, min_samples_leaf=1)
+                            min_samples_split=2, min_samples_leaf=1, random_state=42)
 
 # Fit the regressor
 dt_reg.fit(X_train, y_train)
@@ -143,9 +143,9 @@ plt.show()
 ## Метрики качества
 
 <!-- #region -->
-**1. (R)MSE ((Root) Mean Squared Error)**
+**1. RMSE (Root Mean Squared Error)**
 
-$$ L(\hat{y}, y) = \frac{1}{N}\sum\limits_{n=1}^N (y_n - \hat{y}_n)^2$$
+$$ L(\hat{y}, y) = \sqrt{\frac{1}{N}\sum\limits_{n=1}^N (y_n - \hat{y}_n)^2}$$
 
 **2. MAE (Mean Absolute Error)**
 
@@ -153,13 +153,13 @@ $$ L(\hat{y}, y) = \frac{1}{N}\sum\limits_{n=1}^N |y_n - \hat{y}_n|$$
 
 **3. RSE (Relative Squared Error)**
 
-$$ L(\hat{y}, y) = \sqrt\frac{\sum\limits_{n=1}^N (y_n - \hat{y}_n)^2}{\sum\limits_{n=1}^N (y_n - \bar{y})^2}$$
+$$ L(\hat{y}, y) = \sqrt{\frac{\sum\limits_{n=1}^N (y_n - \hat{y}_n)^2}{\sum\limits_{n=1}^N (y_n - \bar{y})^2}}$$
 
 **4. RAE (Relative Absolute Error)**
 
 $$ L(\hat{y}, y) = \frac{\sum\limits_{n=1}^N |y_n - \hat{y}_n|}{\sum\limits_{n=1}^N |y_n - \bar{y}|}$$
 
-**5. MAPE (Mean Absolute Persentage Error)**
+**5. MAPE (Mean Absolute Percentage Error)**
 
 $$ L(\hat{y}, y) = \frac{100}{N} \sum\limits_{n=1}^N\left|\frac{ y_n - \hat{y}_n}{y_n}\right|$$
 
@@ -170,26 +170,40 @@ $$ L(\hat{y}, y) = \sqrt{\frac{1}{N}\sum\limits_{n=1}^N(\log(y_n + 1) - \log(\ha
 <!-- #endregion -->
 
 ```python
-from sklearn.metrics import ... # Здесь должен быть ваш код
+from sklearn.metrics import (
+    mean_squared_error, mean_absolute_error,
+    mean_absolute_percentage_error, mean_squared_log_error
+)
 
 def regression_quality_metrics_report(y_true, y_pred):
+    y_true = np.asarray(y_true, dtype=float)
+    y_pred = np.asarray(y_pred, dtype=float)
+    if y_true.shape != y_pred.shape:
+        raise ValueError('Размеры y_true и y_pred не совпадают')
     
-    rmse = ... # Здесь должен быть ваш код
-    mae = ... # Здесь должен быть ваш код
-    rse = ... # Здесь должен быть ваш код
-    rae = ... # Здесь должен быть ваш код
-    mape = ... # Здесь должен быть ваш код
-    rmsle = ... # Здесь должен быть ваш код
+    rmse = np.sqrt(mean_squared_error(y_true, y_pred))
+    mae = mean_absolute_error(y_true, y_pred)
     
+    squared_denominator = np.sum((y_true - np.mean(y_true)) ** 2)
+    absolute_denominator = np.sum(np.abs(y_true - np.mean(y_true)))
+    rse = (np.sqrt(np.sum((y_true - y_pred) ** 2) / squared_denominator)
+           if squared_denominator != 0 else np.nan)
+    rae = (np.sum(np.abs(y_true - y_pred)) / absolute_denominator
+           if absolute_denominator != 0 else np.nan)
+
+    mape = (mean_absolute_percentage_error(y_true, y_pred) * 100
+            if np.all(y_true != 0) else np.nan)
+    rmsle = (np.sqrt(mean_squared_log_error(y_true, y_pred))
+             if np.all(y_true >= 0) and np.all(y_pred >= 0) else np.nan)
     return [rmse, mae, rse, rae, mape, rmsle]
 ```
 
 ```python
-metrics_report = pd.DataFrame(columns=['RMSE', 'MAE', 'RSE', 'RAE', 'MAPE', 'RMSLE'])
+metrics_report = pd.DataFrame(columns=['RMSE', 'MAE', 'RSE', 'RAE', 'MAPE', 'RMSLE'], dtype=float)
 
-metrics_report.loc['kNN', :] = ... # Здесь должен быть ваш код
-metrics_report.loc['DT', :] = ... # Здесь должен быть ваш код
-metrics_report.loc['LinReg', :] = ... # Здесь должен быть ваш код
+metrics_report.loc['kNN', :] = regression_quality_metrics_report(y_test, y_test_knn_reg)
+metrics_report.loc['DT', :] = regression_quality_metrics_report(y_test, y_test_dt_reg)
+metrics_report.loc['LinReg', :] = regression_quality_metrics_report(y_test, y_test_linreg)
 
 metrics_report
 ```
@@ -199,3 +213,47 @@ metrics_report
 - Как вы можете улучшить качество моделей?
 - Как вы можете объяснить поведение регрессоров?
 - Что будет, если изменить их гиперпараметры?
+
+В таблице MAPE выражена в процентах. RSE и RAE сравнивают ошибку с
+ошибкой постоянного предсказания, равного среднему целевых значений.
+При нулевом знаменателе относительная метрика не определена. RMSLE
+вычисляется для неотрицательных фактов и прогнозов.
+
+```python
+display(metrics_report.round(4))
+for metric in metrics_report.columns:
+    scores = metrics_report[metric].dropna()
+    if not scores.empty:
+        print(f'{metric}: {scores.idxmin()} ({scores.min():.4f})')
+```
+
+В исходной конфигурации kNN даёт меньшую RMSE, а дерево решений — меньшую MAE.
+kNN усредняет ответы соседей. При малом числе соседей прогноз чувствительнее
+к шуму, а при большом сглаживаются колебания. Дерево предсказывает константу
+на каждом интервале. Его глубина определяет число таких интервалов.
+Линейная модель строит прямую, поэтому для этого сигнала можно проверить
+дополнительные признаки, отражающие периодичность.
+
+Подберём число соседей и глубину по RMSE в кросс-валидации на обучающей
+выборке. Затем проверим обе полученные модели на исходной тестовой выборке.
+
+```python
+from sklearn.model_selection import GridSearchCV, KFold
+
+cv = KFold(n_splits=5, shuffle=True, random_state=42)
+experiments = [
+    ('kNN', knn_reg, 'n_neighbors', range(1, 31)),
+    ('Дерево решений', dt_reg, 'max_depth', range(1, 21)),
+]
+fig, axes = plt.subplots(1, 2, figsize=(11, 4), layout='constrained')
+for ax, (name, model, parameter, values) in zip(axes, experiments):
+    search = GridSearchCV(model, {parameter: list(values)}, scoring='neg_root_mean_squared_error', cv=cv)
+    search.fit(X_train, y_train)
+    cv_rmse = -search.cv_results_['mean_test_score']
+    ax.plot(values, cv_rmse, marker='.')
+    ax.set(title=name, xlabel=parameter, ylabel='RMSE')
+    ax.grid(alpha=0.3)
+    test_rmse = -search.score(X_test, y_test)
+    print(f'{name}: {search.best_params_}, RMSE CV = {cv_rmse.min():.4f}, RMSE test = {test_rmse:.4f}')
+plt.show()
+```
