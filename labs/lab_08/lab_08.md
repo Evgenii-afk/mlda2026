@@ -40,16 +40,16 @@ jupyter:
 ### Импорт библиотек, загрузка данных
 <!-- #endregion -->
 
-```python
+```python id="uprlaM05NGvI"
 import numpy as np
 import pandas as pd
 ```
 
-```python
+```python id="BeE8Io3_uhi3"
 ratings = pd.read_csv('music_listening.csv', low_memory=False)
 ```
 
-```python
+```python colab={"base_uri": "https://localhost:8080/", "height": 297} id="ZD0jf_i1Oy5d" outputId="e4f54839-20dc-4c19-a671-e1be5490fad6"
 ratings.head()
 ```
 
@@ -57,7 +57,7 @@ ratings.head()
 Транспонируем матрицу ratings, чтобы по строкам стояли исполнители.
 <!-- #endregion -->
 
-```python
+```python id="BfKDPzjoPxKE"
 ratings = ratings.T
 ratings.head()
 ```
@@ -66,7 +66,7 @@ ratings.head()
 Удалите строку под названием `user`.
 <!-- #endregion -->
 
-```python
+```python id="FNMhITClOeyN"
 ratings = ratings.drop(index='user')
 ratings.head()
 ```
@@ -75,7 +75,7 @@ ratings.head()
 Сколько строк осталось в матрице ratings?
 <!-- #endregion -->
 
-```python
+```python id="eKZfzlnMBO-M"
 print('Количество строк:', ratings.shape[0])
 ```
 
@@ -83,7 +83,7 @@ print('Количество строк:', ratings.shape[0])
 Заполните пропуски нулями.
 <!-- #endregion -->
 
-```python
+```python id="iKduzcA2OiFV"
 # В исходном CSV часть единичных долей записана с десятичной запятой («1,000»).
 ratings = ratings.replace(',', '.', regex=True).astype(float).fillna(0)
 print('Количество пропусков:', ratings.isna().sum().sum())
@@ -93,7 +93,7 @@ print('Количество пропусков:', ratings.isna().sum().sum())
 Нормализуйте данные при помощи `normalize`.
 <!-- #endregion -->
 
-```python
+```python id="CVxxov5dqSb2"
 from sklearn.preprocessing import normalize
 
 normalized_ratings = normalize(ratings)
@@ -104,20 +104,22 @@ normalized_ratings.shape
 Примените KMeans с 5ю кластерами на преобразованной матрице (сделайте fit, а затем вычислите кластеры при помощи predict).
 <!-- #endregion -->
 
-```python
+```python id="cP13pV-dNo5s"
 from sklearn.cluster import KMeans
+from sklearn.metrics import silhouette_score
 
 model = KMeans(n_clusters=5, random_state=42, n_init=10)
 model.fit(normalized_ratings)
 labels = model.predict(normalized_ratings)
 print(pd.Series(labels).value_counts().sort_index())
+print(f'Коэффициент силуэта: {silhouette_score(normalized_ratings, labels):.4f}')
 ```
 
 <!-- #region id="uZk0MMMUqiYM" -->
 Выведите на экран центры кластеров (центроиды)
 <!-- #endregion -->
 
-```python
+```python id="6mBQ-C1Bqmm3"
 centroids = model.cluster_centers_
 display(pd.DataFrame(centroids))
 print('Размерность:', centroids.shape)
@@ -133,7 +135,7 @@ print('Размерность:', centroids.shape)
 Вычислите расстояние между "the beatles" и "coldplay". Ответ округлите до сотых.
 <!-- #endregion -->
 
-```python
+```python id="oYtgZwSOCiHG"
 from scipy import spatial
 
 beatles = normalized_ratings[ratings.index.get_loc('the beatles')]
@@ -150,7 +152,7 @@ print(f'Косинусное расстояние: {distance:.2f}')
 Функция возвращает K индексов объектов (строк в массиве points), ближайших к центроиду.
 <!-- #endregion -->
 
-```python
+```python id="8f-Pm9pNBYW2"
 def pClosest(points, pt, K=10):
     distances = spatial.distance.cdist(points, pt[None, :], metric='cosine').ravel()
     valid = np.flatnonzero(np.isfinite(distances))
@@ -162,13 +164,11 @@ def pClosest(points, pt, K=10):
 Примените функцию pClosest (или придумайте свой подход) и выведите для каждого кластера названия топ-10 исполнителей, ближайших к центроиду.
 <!-- #endregion -->
 
-```python
-top_artists = {}
+```python id="PX1NO6CJqutV"
 for cluster in range(5):
     indices = np.flatnonzero(labels == cluster)
     closest = pClosest(normalized_ratings[indices], centroids[cluster], K=10)
-    artists = ratings.index[indices[closest]].tolist()
-    top_artists[cluster] = artists
+    artists = ratings.index[indices[closest]]
     print(f'Кластер {cluster}: {", ".join(artists)}')
 ```
 
@@ -176,11 +176,21 @@ for cluster in range(5):
 Проинтерпретируйте результат. Что можно сказать о смысле кластеров?
 <!-- #endregion -->
 
-Среди ближайших к центрам исполнителей Nas, Jay-Z и Kanye West попали
-в общую группу, как и The Beatles, The Rolling Stones и Led Zeppelin.
-Первую группу можно связать с хип-хопом, вторую — с классическим роком.
-В группе классического рока есть и Miles Davis. Такое соседство объясняется
-сходством профилей слушателей. Жанровых меток в таблице нет.
+В таблице 1000 исполнителей и 5000 пользователей. Косинусное расстояние
+между The Beatles и Coldplay равно 0,90. По исполнителям, ближайшим к центрам,
+можно описать группы так.
+
+- Кластер 0 — хип-хоп, например Nas, Jay-Z и Kanye West.
+- Кластер 1 — поп-рок и поп-панк, например The Fray, Fall Out Boy и Paramore.
+- Кластер 2 — панк-рок и эмо, например Blink-182, Alkaline Trio и Brand New.
+- Кластер 3 — преимущественно классический рок, например The Beatles, The Rolling Stones и Led Zeppelin.
+- Кластер 4 — инди-рок и инди-поп, например The Shins, Belle and Sebastian и Spoon.
+
+Кластеры отражают сходство профилей прослушивания. Поэтому рядом с
+исполнителями классического рока в кластере 3 оказался джазовый музыкант
+Miles Davis. Коэффициент силуэта равен 0,0066. Близкое к нулю значение
+указывает на слабую разделимость групп по профилям прослушивания.
+Для проверки совпадения с жанрами нужна разметка.
 
 <!-- #region id="INk3CCWLa-ZJ" -->
 ## Задание 2. Сравнение алгоритмов кластеризации
@@ -189,7 +199,7 @@ for cluster in range(5):
 Не забудьте измерить время работы работы каждого метода.
 <!-- #endregion -->
 
-```python
+```python id="4fgkK-YubAzW" colab={"base_uri": "https://localhost:8080/", "height": 447} outputId="defcf8f5-78f8-44d5-ec81-900e7621d79f"
 from matplotlib import pyplot as plt
 from sklearn.datasets import make_moons
 
@@ -202,11 +212,13 @@ plt.title('Исходные данные')
 plt.show()
 ```
 
-Сравним разбиения по Adjusted Rand Index (ARI). Значение 1 означает совпадение
-с эталоном с точностью до перестановки меток, значение около 0 соответствует
-случайному разбиению. Эталонные метки используются для оценки перебора.
-Полученные оценки относятся к этому набору данных. Отдельно измеряем время
-одного вызова `fit_predict` и всего перебора.
+Для оценки разбиений используем Adjusted Rand Index (ARI) из лекции
+[«Кластеризация»](../../lectures/lecture_11/lecture_11.md).
+Значение 1 означает совпадение с эталоном с точностью до перестановки меток.
+Значение около 0 соответствует случайному разбиению. Эталонные метки
+используем для подсчёта ARI после кластеризации. При равном ARI выбираем
+первую конфигурацию в порядке перебора. Время одного вызова `fit_predict`
+и время полного перебора измеряем отдельно.
 
 ```python
 from time import perf_counter
@@ -243,7 +255,7 @@ def record(method, params, predicted, score, elapsed, search_time):
 Попробуйте найти кластеры при помощи KMeans
 <!-- #endregion -->
 
-```python
+```python id="rcZyFe8KbPze"
 pred_kmeans, ari_kmeans, time_kmeans = evaluate(
     KMeans(n_clusters=2, random_state=42, n_init=10)
 )
@@ -259,7 +271,7 @@ record('KMeans', 'n_clusters=2', pred_kmeans, ari_kmeans, time_kmeans, 0)
 * min_samples in [4, 5, 6, 7]
 <!-- #endregion -->
 
-```python
+```python id="XVFoaJqtb6z9"
 from sklearn.cluster import DBSCAN
 
 best_dbscan = None
@@ -275,7 +287,7 @@ for eps in [0.05, 0.1, 0.2, 0.28, 0.3, 0.32]:
 search_dbscan = perf_counter() - start_search
 
 ari_dbscan, time_dbscan, pred_dbscan, best_eps, best_min_samples = best_dbscan
-print(pd.DataFrame(trials_dbscan).sort_values('ARI', ascending=False).to_string(index=False))
+display(pd.DataFrame(trials_dbscan).sort_values('ARI', ascending=False, kind='stable').round(4))
 record('DBSCAN', f'eps={best_eps}, min_samples={best_min_samples}',
        pred_dbscan, ari_dbscan, time_dbscan, search_dbscan)
 ```
@@ -288,7 +300,7 @@ record('DBSCAN', f'eps={best_eps}, min_samples={best_min_samples}',
 Подберите гиперпараметр linkage из списка ['ward', 'complete', 'average', 'single'], дающий наилучший результат.
 <!-- #endregion -->
 
-```python
+```python id="o1K8jDR7b_BW"
 from sklearn.cluster import AgglomerativeClustering
 
 best_hier = None
@@ -304,7 +316,7 @@ for linkage in ['ward', 'complete', 'average', 'single']:
 search_hier = perf_counter() - start_search
 
 ari_hier, time_hier, pred_hier, best_linkage = best_hier
-print(pd.DataFrame(trials_hier).sort_values('ARI', ascending=False).to_string(index=False))
+display(pd.DataFrame(trials_hier).sort_values('ARI', ascending=False, kind='stable').round(4))
 record('AgglomerativeClustering', f'linkage={best_linkage}',
        pred_hier, ari_hier, time_hier, search_hier)
 ```
@@ -317,7 +329,7 @@ record('AgglomerativeClustering', f'linkage={best_linkage}',
 Подберите гиперпараметр n_neighbors из диапазона [1,2,...,19], чтобы добиться наилучшего результата.
 <!-- #endregion -->
 
-```python
+```python id="XqAacOmXcCPv"
 from sklearn.cluster import SpectralClustering
 import warnings
 
@@ -340,7 +352,7 @@ for n_neighbors in range(1, 20):
 search_spectral = perf_counter() - start_search
 
 ari_spectral, time_spectral, pred_spectral, best_neighbors = best_spectral
-print(pd.DataFrame(trials_spectral).sort_values('ARI', ascending=False).to_string(index=False))
+display(pd.DataFrame(trials_spectral).sort_values('ARI', ascending=False, kind='stable').round(4))
 record('SpectralClustering', f'n_neighbors={best_neighbors}',
        pred_spectral, ari_spectral, time_spectral, search_spectral)
 ```
@@ -393,9 +405,14 @@ else:
     print('Метода, одновременно лучшего по обоим показателям, в этом эксперименте нет.')
 ```
 
-Два полумесяца имеют изогнутую форму. KMeans строит группы вокруг центров,
-DBSCAN учитывает плотность, иерархическая кластеризация использует расстояния
-между группами, а спектральная — связи в графе. При заданных параметрах
-DBSCAN и иерархическая кластеризация с single linkage восстановили обе группы
-целиком (ARI = 1). Время работы зависит от среды выполнения и оценивается
-заново при запуске.
+DBSCAN при `eps=0.28` и `min_samples=4` или `5` и агломеративный метод
+при `linkage='single'` полностью восстановили оба полумесяца (ARI = 1).
+DBSCAN в этих конфигурациях не пометил ни одной точки как шум.
+Спектральный метод с `n_neighbors=5` дал ARI = 0,9600. При 1–4 соседях
+граф был несвязным, и качество оказалось ниже. У KMeans ARI = 0,2424.
+Он группирует точки вокруг центров и плохо разделяет изогнутые полумесяцы.
+
+В контрольном запуске агломеративный метод с `linkage='single'` был самым
+быстрым (медиана 0,90 мс за 20 запусков) и разделил первое место по качеству
+с DBSCAN.
+Время пересчитывается при каждом запуске и зависит от среды выполнения.
