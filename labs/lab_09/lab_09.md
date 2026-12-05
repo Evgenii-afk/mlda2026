@@ -65,10 +65,7 @@ Boston Housing содержит данные, собранные Службой 
 ```python executionInfo={"elapsed": 407, "status": "ok", "timestamp": 1696945050297, "user": {"displayName": "Sergey Korpachev", "userId": "09181340988160569540"}, "user_tz": -180} id="3KLql08wLMKy"
 feature_names = ['CRIM', 'ZN', 'INDUS', 'CHAS', 'NOX', 'RM', 'AGE', 'DIS', 'RAD', 'TAX', 'PTRATIO', 'B', 'LSTAT']
 
-X = pd.DataFrame(data, columns=feature_names, index=range(len(data)))
-y = pd.DataFrame(data, columns=['MEDV'], index=range(len(data)))
-
-X['target'] = y
+X = data[feature_names].assign(target=data['MEDV'])
 ```
 
 ```python executionInfo={"elapsed": 422, "status": "ok", "timestamp": 1696945067442, "user": {"displayName": "Sergey Korpachev", "userId": "09181340988160569540"}, "user_tz": -180} id="QMs9TfkuSme0"
@@ -79,7 +76,7 @@ X_train, X_test = train_test_split(X, test_size=0.25, random_state=13)
 **Задание 1**: 
 Реализуйте подсчет критерия ошибки. Для этого реализуйте функции для подсчета значения критерия информативности, а также для разбиения вершины.
 
-В [лекции 12 «Деревья принятия решений»](../../lectures/lecture_12/lecture_12.md) для регрессии с квадратичной ошибкой $H(R)$ равен дисперсии целевой переменной в узле. В обоих весах используем размер родительской вершины $|R|$. Лекция максимизирует уменьшение ошибки $H(R)-Q(R,j,t)$. Для фиксированной вершины это даёт то же разбиение, что и минимизация $Q$ из задания.
+Для регрессии с квадратичной ошибкой $H(R)=\frac{1}{|R|}\sum_{i\in R}(y_i-\bar y_R)^2$, где $\bar y_R$ — среднее целевых значений внутри вершины. В обоих весах используем размер родительской вершины $|R|$. В [лекции 12 «Деревья принятия решений»](../../lectures/lecture_12/lecture_12.md) максимизируют уменьшение ошибки $H(R)-Q(R,j,t)$. Для фиксированной вершины это даёт то же разбиение, что и минимизация $Q$ из задания.
 <!-- #endregion -->
 
 ```python executionInfo={"elapsed": 531, "status": "ok", "timestamp": 1696945074754, "user": {"displayName": "Sergey Korpachev", "userId": "09181340988160569540"}, "user_tz": -180} id="5bGstPZ14Flf"
@@ -112,7 +109,7 @@ def Q(R, feature, t):
 **Задание 2**:
 Переберите все возможные разбиения обучающей выборки по одному из признаков и постройте график критерия ошибки в зависимости от значения порога.
 
-Между двумя соседними различными значениями признака объекты распределяются одинаково, поэтому берём одну середину на каждый промежуток. Для первого графика используем `LSTAT`.
+На каждом промежутке между соседними различными значениями признака состав узлов постоянен. Берём середину каждого промежутка и строим ступенчатый график. Для первого графика используем `LSTAT`.
 <!-- #endregion -->
 
 ```python colab={"base_uri": "https://localhost:8080/", "height": 493} executionInfo={"elapsed": 1006, "status": "ok", "timestamp": 1696945092152, "user": {"displayName": "Sergey Korpachev", "userId": "09181340988160569540"}, "user_tz": -180} id="73d0n-Ht4Flh" outputId="0f7492ef-479d-4f66-ac07-e5bd30418269"
@@ -124,10 +121,13 @@ def split_scores(R, feature):
 
 
 thresholds_lstat, scores_lstat = split_scores(X_train, 'LSTAT')
+lstat_min = np.argmin(scores_lstat)
 fig, ax = plt.subplots(figsize=(8, 4), layout='constrained')
-ax.plot(thresholds_lstat, scores_lstat)
+ax.stairs(scores_lstat, np.unique(X_train['LSTAT']), baseline=None)
+ax.scatter(thresholds_lstat[lstat_min], scores_lstat[lstat_min], color='tab:red', zorder=3, label='Минимум Q')
 ax.set(xlabel='Порог LSTAT', ylabel='Q(t)', title='Ошибка разбиения по LSTAT')
 ax.grid(alpha=0.3)
+ax.legend()
 plt.show()
 ```
 
@@ -151,20 +151,26 @@ def get_optimal_split(R, feature):
 <!-- #endregion -->
 
 ```python colab={"base_uri": "https://localhost:8080/"} executionInfo={"elapsed": 3139, "status": "ok", "timestamp": 1696945163220, "user": {"displayName": "Sergey Korpachev", "userId": "09181340988160569540"}, "user_tz": -180} id="GUl5daTc4Flo" outputId="23455857-fab8-472f-c760-504b732e147e"
-best_feature, best_threshold, best_error = None, None, np.inf
-for feature in feature_names:
-    threshold, scores = get_optimal_split(X_train, feature)
-    if scores and min(scores) < best_error:
-        best_feature, best_threshold, best_error = feature, threshold, min(scores)
+def find_best_split(R, features):
+    best_feature, best_threshold, best_error = None, None, np.inf
+    for feature in features:
+        threshold, scores = get_optimal_split(R, feature)
+        if scores:
+            error = min(scores)
+            if error < best_error:
+                best_feature, best_threshold, best_error = feature, threshold, error
+    return best_feature, best_threshold, best_error
 
-thresholds, scores = split_scores(X_train, best_feature)
+
+best_feature, best_threshold, best_error = find_best_split(X_train, feature_names)
+_, scores = split_scores(X_train, best_feature)
 print(f'Лучшее разбиение: {best_feature} ≤ {best_threshold:.4f}')
 print(f'Дисперсия до разбиения: {H(X_train):.4f}')
 print(f'Ошибка после разбиения Q: {best_error:.4f}')
 print(f'Уменьшение ошибки: {H(X_train) - best_error:.4f}')
 
 fig, ax = plt.subplots(figsize=(8, 4), layout='constrained')
-ax.plot(thresholds, scores)
+ax.stairs(scores, np.unique(X_train[best_feature]), baseline=None)
 ax.scatter(best_threshold, best_error, color='tab:red', zorder=3, label='Минимум Q')
 ax.set(xlabel=f'Порог {best_feature}', ylabel='Q(t)', title='Ошибка для лучшего признака')
 ax.grid(alpha=0.3)
@@ -172,7 +178,7 @@ ax.legend()
 plt.show()
 ```
 
-На этой обучающей выборке минимум достигается при `RM ≤ 6,803`. После разбиения взвешенная дисперсия уменьшается с 82,4817 до 46,4261.
+На этой обучающей выборке минимум достигается при `RM ≤ 6,803`. После разбиения взвешенная дисперсия уменьшается с 82,4817 до 46,4261. У `LSTAT` минимум почти такой же, 46,4480 при пороге 9,725.
 
 <!-- #region id="qaSseANG4Flq" -->
 **Задание 5**:
@@ -215,6 +221,50 @@ baseline = np.full(len(X_test), X_train['target'].mean())
 print(f'RMSE на обучении: {np.sqrt(mean_squared_error(X_train["target"], train_predictions)):.2f}')
 print(f'RMSE на тесте: {np.sqrt(mean_squared_error(X_test["target"], test_predictions)):.2f}')
 print(f'RMSE постоянного прогноза на тесте: {np.sqrt(mean_squared_error(X_test["target"], baseline)):.2f}')
+
+half_train, _ = train_test_split(X, test_size=0.5, random_state=13)
+half_feature, half_threshold, half_error = find_best_split(half_train, feature_names)
+print(f'При test_size=0.5: {half_feature} ≤ {half_threshold:.4f}, Q = {half_error:.4f}')
+
+# Для анализа глубины выделим валидацию из обучающей части.
+depth_train, validation = train_test_split(X_train, test_size=0.25, random_state=13)
+depths = range(1, 21)
+train_errors, validation_errors = [], []
+for depth in depths:
+    tree = DecisionTreeRegressor(criterion='squared_error', max_depth=depth, random_state=13)
+    tree.fit(depth_train[feature_names], depth_train['target'])
+    train_pred = tree.predict(depth_train[feature_names])
+    validation_pred = tree.predict(validation[feature_names])
+    train_errors.append(np.sqrt(mean_squared_error(depth_train['target'], train_pred)))
+    validation_errors.append(np.sqrt(mean_squared_error(validation['target'], validation_pred)))
+
+min_index = np.argmin(validation_errors)
+print(f'Минимум RMSE на валидации: {validation_errors[min_index]:.2f} при глубине {depths[min_index]}')
+print(f'При глубине 20: RMSE на обучении {train_errors[-1]:.2f}, на валидации {validation_errors[-1]:.2f}')
+
+fig, ax = plt.subplots(figsize=(8, 4), layout='constrained')
+ax.plot(depths, train_errors, label='Обучение')
+ax.plot(depths, validation_errors, label='Валидация')
+ax.set(xlabel='Максимальная глубина', ylabel='RMSE, тыс. долларов', title='Ошибка дерева при разной глубине')
+ax.set_xticks([1, 5, 10, 15, 20])
+ax.grid(alpha=0.3)
+ax.legend()
+plt.show()
 ```
 
-Корневое разбиение дерева совпало с ручным расчётом. Глубина ограничена тремя уровнями разбиения, чтобы сдержать рост дерева. На тестовой выборке RMSE дерева составила 6,14 тыс. долларов против 9,51 тыс. долларов у прогноза средним по обучающей выборке. На обучении RMSE ниже (3,62 тыс. долларов). Разрыв показывает, что дерево точнее предсказывает объекты, на которых обучалось.
+Корневое разбиение дерева совпало с ручным расчётом. В левый узел попало 311 объектов со средним `MEDV` 19,94 тыс. долларов, в правый — 68 объектов со средним 35,59 тыс. долларов. Для модели с `max_depth=3` RMSE составила 3,62 тыс. долларов на обучении и 6,14 тыс. долларов на тесте. Постоянный прогноз средним по обучающей выборке дал на тесте 9,51 тыс. долларов.
+
+На графике зависимости RMSE от глубины при глубине 12 ошибка на валидации минимальна (3,59 тыс. долларов). При глубине 20 ошибка на обучении округлилась до нуля, а на валидации выросла до 3,79 тыс. долларов. Такая картина указывает на переобучение глубокого дерева на этом разбиении. Для диагностики использовали отдельную валидационную часть из обучающей выборки по подходу из [лекции 6](../../lectures/lecture_06/lecture_06.md).
+
+**Ответы на [вопросы для самопроверки](questions.md)**
+
+1. Оба веса относятся к одной родительской вершине. Подстановка $|R|$ вместо $|R_m|$ в правом слагаемом исправляет обозначение. Если $R_m$ обозначает ту же вершину, оптимальный порог остаётся прежним. Размер другой вершины изменил бы вес правой ветви и мог бы изменить минимум.
+2. При `criterion='squared_error'` дерево ищет наибольшее уменьшение дисперсии целевой переменной, а прогноз в листе равен среднему. Внутри одной вершины это равносильно минимизации $Q$. От выбора критерия зависят и разбиения, и прогнозы. Например, при `absolute_error` в листе предсказывается медиана.
+3. Состав ветвей меняется, когда порог пересекает наблюдаемое значение признака. Между соседними значениями достаточно проверить одну середину. Случайные пороги могут попасть несколько раз в один промежуток и пропустить лучший.
+4. У постоянного признака допустимых порогов нет, так как одна ветвь всегда пуста. У бинарного признака с двумя представленными значениями есть одно допустимое разбиение. Для `CHAS` его порог равен 0,5, а график $Q$ содержит одну горизонтальную ступень между 0 и 1.
+5. Вершину можно оставить листом, если достигнута максимальная глубина, цели одинаковы, все признаки постоянны или уменьшение ошибки слишком мало. Деление до чистоты обычно создаёт много листьев, запоминает шум и ухудшает прогноз на новых данных. При одинаковых признаках и разных целях полная чистота может быть недостижима.
+6. В функции $Q$ сравниваются дисперсии `MEDV` внутри ветвей. `LSTAT` даёт хороший результат, если по разные стороны порога оказываются районы с различающимися ценами и меньшим разбросом цен внутри каждой группы. В этом опыте `RM` дал чуть меньший $Q$. Большой разброс значений самого признака такого улучшения не гарантирует.
+7. Для похожей задачи подходят [California Housing](https://scikit-learn.org/stable/modules/generated/sklearn.datasets.fetch_california_housing.html) с числовыми признаками и медианной стоимостью жилья и [Ames Housing](https://openml.org/search?type=data&id=43926) с ценами продажи и подробными характеристиками домов. В обоих случаях полезно проверять, как географические и социально-экономические признаки влияют на прогнозы.
+8. При `test_size=0.5` в обучении осталось 253 объекта, а порог для `RM` сдвинулся с 6,803 до 7,0835 ($Q=46,1923$). Порог зависит от объектов, оказавшихся в обучении. Если их состав меняется, меняются середины между наблюдаемыми значениями и дисперсии в ветвях.
+9. Вручную перебираем пороги в одной вершине, допускаем непустые ветви любого размера и используем фиксированный порядок обхода признаков. `DecisionTreeRegressor` рекурсивно повторяет поиск, учитывает глубину и минимальные размеры узлов, а `random_state` фиксирует порядок рассмотрения признаков, который может повлиять на выбор при равных оценках. Более строгие ограничения отсекают часть порогов или останавливают рост дерева. Здесь критерий одинаков, поэтому корневые разбиения совпали.
+10. Без кросс-валидации строим график RMSE на обучении и на отдельной валидационной выборке в зависимости от глубины. Признак переобучения — участок, где ошибка на обучении падает, а на валидации растёт. На одном разбиении этот признак описывает поведение дерева на конкретных данных.
