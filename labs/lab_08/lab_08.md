@@ -7,7 +7,7 @@ jupyter:
       format_version: '1.3'
       jupytext_version: 1.16.4
   kernelspec:
-    display_name: Python 3 (ipykernel)
+    display_name: Python 3
     language: python
     name: python3
 ---
@@ -199,7 +199,7 @@ Miles Davis. Коэффициент силуэта равен 0,0066. Близк
 Не забудьте измерить время работы работы каждого метода.
 <!-- #endregion -->
 
-```python id="4fgkK-YubAzW" colab={"base_uri": "https://localhost:8080/", "height": 447} outputId="defcf8f5-78f8-44d5-ec81-900e7621d79f"
+```python colab={"base_uri": "https://localhost:8080/", "height": 447} id="4fgkK-YubAzW" outputId="defcf8f5-78f8-44d5-ec81-900e7621d79f"
 from matplotlib import pyplot as plt
 from sklearn.datasets import make_moons
 
